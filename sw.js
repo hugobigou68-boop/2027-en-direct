@@ -1,4 +1,4 @@
-const CACHE_NAME = '2027-en-direct-v3';
+const CACHE_NAME = '2027-en-direct-v4';
 const APP_FILES = [
   './',
   './index.html',
