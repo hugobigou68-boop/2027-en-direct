@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f7fc">
+  <meta name="description" content="Suivez en direct l’arrivée de 2027 autour du monde : carte, population et pays déjà passés à la nouvelle année.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>2027 en direct — le Nouvel An autour du monde</title>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="2027 en direct, accueil">
+        <span class="brand-mark" aria-hidden="true"><span>27</span></span>
+        <span class="brand-name">2027 <span>en direct</span></span>
+      </a>
+      <div class="header-actions">
+        <span class="utc-clock"><span class="live-dot" aria-hidden="true"></span><span id="clock">--:--:-- UTC</span></span>
+        <button class="install-button" id="installButton" type="button" aria-label="Installer l’application sur Chrome">
+          <span class="install-icon" aria-hidden="true">↓</span> Installer
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="pageTitle">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> LE PASSAGE À LA NOUVELLE ANNÉE</p>
+          <h1 id="pageTitle">2027, <span>tout autour</span><br class="desktop-break"> du monde.</h1>
+          <p class="hero-description">Un fuseau horaire après l’autre, la planète bascule en 2027. Suis la progression en direct.</p>
+        </div>
+        <div class="hero-note" aria-live="polite">
+          <span class="note-icon" aria-hidden="true">✦</span>
+          <p id="statusMessage">La nouvelle année avance vers l’ouest.</p>
+          <span class="note-date" id="utcDate">-- -- ---- · UTC</span>
+        </div>
+      </section>
+
+      <section class="map-card" aria-labelledby="mapHeading">
+        <div class="map-card-header">
+          <div>
+            <p class="section-kicker">LE MONDE, À L’HEURE PRÈS</p>
+            <h2 id="mapHeading">La carte du passage</h2>
+          </div>
+          <div class="map-live"><span class="live-dot" aria-hidden="true"></span> Mise à jour en direct</div>
+        </div>
+        <div class="map-wrap" id="mapWrap" aria-busy="true">
+          <div class="map-loading" id="mapLoading"><span class="loader" aria-hidden="true"></span> Chargement de la carte…</div>
+          <div class="map-art" id="mapArt"></div>
+          <div class="map-tooltip" id="mapTooltip" role="status" aria-live="polite"></div>
+        </div>
+        <div class="map-footer">
+          <div class="legend" aria-label="Légende de la carte">
+            <span><i class="legend-swatch not-yet" aria-hidden="true"></i> Pas encore en 2027</span>
+            <span><i class="legend-swatch already" aria-hidden="true"></i> Déjà en 2027</span>
+            <span><i class="legend-line" aria-hidden="true"></i> Frontière indicative</span>
+          </div>
+          <p class="map-hint">Survole ou sélectionne un pays pour le détail.</p>
+        </div>
+        <div class="country-detail" id="countryDetail" hidden aria-live="polite"></div>
+      </section>
+
+      <section class="stats-section" id="stats" aria-labelledby="statsHeading">
+        <div class="stats-heading">
+          <div>
+            <p class="section-kicker">LE COMPTEUR PLANÉTAIRE</p>
+            <h2 id="statsHeading">Combien ont déjà basculé&nbsp;?</h2>
+          </div>
+          <a class="scroll-top" href="#top">Retour à la carte <span aria-hidden="true">↑</span></a>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card stat-population">
+            <div class="stat-top"><span class="stat-icon people-icon" aria-hidden="true">●●</span><span class="stat-label">Population déjà en 2027</span></div>
+            <p class="stat-value" id="populationValue">—</p>
+            <p class="stat-caption" id="populationExact">Calcul en cours…</p>
+            <div class="progress-track" aria-hidden="true"><span id="populationProgress"></span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon percent-icon" aria-hidden="true">%</span><span class="stat-label">Part de la population mondiale</span></div>
+            <p class="stat-value" id="percentValue">—</p>
+            <p class="stat-caption">sur la projection mondiale 2027</p>
+            <div class="stat-mini-line"><span id="worldPopulationCaption">Population mondiale estimée</span><span id="worldPopulationValue">—</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span class="stat-icon countries-icon" aria-hidden="true">◒</span><span class="stat-label">Pays déjà passés</span></div>
+            <p class="stat-value"><span id="countriesValue">—</span><span class="stat-total" id="countriesTotal"> / 195</span></p>
+            <p class="stat-caption">États suivis dans le compteur</p>
+            <div class="country-progress"><span id="countryProgress"></span></div>
+          </article>
+        </div>
+        <p class="method-note"><span class="method-mark" aria-hidden="true">i</span> Les pays à plusieurs fuseaux passent au bleu dès leur premier fuseau en 2027. La population, territoires compris, est estimée en la répartissant entre les horaires de passage distincts ; la ligne dessinée est indicative.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span>27</span></span><span class="brand-name">2027 <span>en direct</span></span></a>
+      <p>Un petit tour du monde en temps réel.</p>
+      <a class="source-link" href="SOURCES.md">Sources des données <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

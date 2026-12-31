@@ -1,0 +1,9 @@
+# Données source téléchargées par tools/build_data.py (les sorties légères restent suivies)
+/data/countries.geojson
+/data/countries-reference.json
+/data/population-by-country.csv
+
+# Environnement et artefacts locaux
+.venv/
+__pycache__/
+.DS_Store

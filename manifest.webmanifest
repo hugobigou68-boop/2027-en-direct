@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "2027 en direct — le Nouvel An autour du monde",
+  "short_name": "2027 en direct",
+  "description": "Suivez en direct l’arrivée de 2027 autour du monde.",
+  "lang": "fr-FR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#f2f7fc",
+  "background_color": "#f2f7fc",
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
