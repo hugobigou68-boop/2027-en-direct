@@ -30,6 +30,12 @@ const ui = {
   nextTerritoryCountdown: $('#nextTerritoryCountdown'),
   installButton: $('#installButton'),
   toast: $('#toast'),
+  newYearOverlay: $('#newYearOverlay'),
+  newYearTitle: $('#newYearTitle'),
+  finalCountdownNumber: $('#finalCountdownNumber'),
+  finalCountdownCaption: $('#finalCountdownCaption'),
+  fireworksCanvas: $('#fireworksCanvas'),
+  dismissNewYear: $('#dismissNewYear'),
 };
 
 let data;
@@ -45,6 +51,9 @@ const formatInteger = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 
 const formatDecimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'fuseau local';
 const localNewYear = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+let newYearOverlayDismissed = false;
+let newYearOverlayStage = 'idle';
+let fireworksFrame = 0;
 
 const compactFormat = (number) => {
   if (number >= 1_000_000_000) return `${formatDecimal.format(number / 1_000_000_000)} Md`;
@@ -147,6 +156,146 @@ function updateCountdowns(nowMs) {
     ? `Prochain territoire : ${labels[0]}`
     : `Prochain passage : ${labels[0]} + ${labels.length - 1} autre${labels.length > 2 ? 's' : ''}`;
   ui.nextTerritoryCountdown.textContent = formatCountdown(next.crossingUtc * 1000 - nowMs);
+}
+
+function resizeFireworksCanvas() {
+  const canvas = ui.fireworksCanvas;
+  const context = canvas.getContext('2d');
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { context, width, height };
+}
+
+function drawStaticFireworks() {
+  const { context, width, height } = resizeFireworksCanvas();
+  const colors = ['#ffffff', '#ffe082', '#80d8ff', '#ff8a80', '#b388ff'];
+  const bursts = [
+    { x: width * 0.2, y: height * 0.36, radius: Math.min(width, height) * 0.085 },
+    { x: width * 0.5, y: height * 0.25, radius: Math.min(width, height) * 0.11 },
+    { x: width * 0.8, y: height * 0.39, radius: Math.min(width, height) * 0.075 },
+  ];
+  context.clearRect(0, 0, width, height);
+  bursts.forEach((burst, burstIndex) => {
+    context.strokeStyle = colors[burstIndex + 1];
+    context.fillStyle = colors[burstIndex + 1];
+    context.lineWidth = 2;
+    for (let ray = 0; ray < 20; ray += 1) {
+      const angle = (Math.PI * 2 * ray) / 20;
+      const inner = burst.radius * 0.65;
+      const outer = burst.radius * (0.88 + (ray % 3) * 0.08);
+      context.beginPath();
+      context.moveTo(burst.x + Math.cos(angle) * inner, burst.y + Math.sin(angle) * inner);
+      context.lineTo(burst.x + Math.cos(angle) * outer, burst.y + Math.sin(angle) * outer);
+      context.stroke();
+      context.beginPath();
+      context.arc(burst.x + Math.cos(angle) * outer, burst.y + Math.sin(angle) * outer, 2.2, 0, Math.PI * 2);
+      context.fill();
+    }
+  });
+}
+
+function startFireworks() {
+  if (fireworksFrame) cancelAnimationFrame(fireworksFrame);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    drawStaticFireworks();
+    return;
+  }
+
+  const { context, width, height } = resizeFireworksCanvas();
+  const colors = ['#ffffff', '#ffe082', '#80d8ff', '#ff8a80', '#b388ff'];
+  const burstTimes = [0, 520, 1040, 1560];
+  const particles = [];
+  const startedAt = performance.now();
+  let previousFrame = startedAt;
+  let nextBurst = 0;
+
+  const addBurst = (index) => {
+    const x = width * (0.17 + Math.random() * 0.66);
+    const y = height * (0.2 + Math.random() * 0.27);
+    const color = colors[index % colors.length];
+    for (let spark = 0; spark < 58; spark += 1) {
+      const angle = (Math.PI * 2 * spark) / 58 + (Math.random() - 0.5) * 0.08;
+      const speed = 1.3 + Math.random() * 3.3;
+      particles.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        age: 0, life: 1.15 + Math.random() * 1.2, color,
+      });
+    }
+  };
+
+  const renderFrame = (now) => {
+    if (!ui.newYearOverlay.open || newYearOverlayStage !== 'celebration') return;
+    const elapsed = now - startedAt;
+    const frameScale = Math.min((now - previousFrame) / 16.67, 2);
+    previousFrame = now;
+    while (nextBurst < burstTimes.length && elapsed >= burstTimes[nextBurst]) {
+      addBurst(nextBurst);
+      nextBurst += 1;
+    }
+
+    context.clearRect(0, 0, width, height);
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const particle = particles[index];
+      particle.age += frameScale / 60;
+      particle.x += particle.vx * frameScale;
+      particle.y += particle.vy * frameScale;
+      particle.vy += 0.035 * frameScale;
+      const opacity = Math.max(0, 1 - particle.age / particle.life);
+      if (opacity === 0) {
+        particles.splice(index, 1);
+        continue;
+      }
+      context.globalAlpha = opacity;
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(particle.x, particle.y, 2.1, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+
+    if (nextBurst < burstTimes.length || particles.length) {
+      fireworksFrame = requestAnimationFrame(renderFrame);
+    } else {
+      fireworksFrame = 0;
+    }
+  };
+
+  fireworksFrame = requestAnimationFrame(renderFrame);
+}
+
+function showNewYearCelebration() {
+  if (newYearOverlayStage === 'celebration') return;
+  if (!ui.newYearOverlay.open) ui.newYearOverlay.showModal();
+  newYearOverlayStage = 'celebration';
+  ui.newYearOverlay.dataset.stage = 'celebration';
+  ui.newYearTitle.textContent = 'Bonne année 2027 !';
+  ui.finalCountdownNumber.hidden = true;
+  ui.finalCountdownCaption.textContent = 'Minuit, heure locale de votre appareil.';
+  startFireworks();
+}
+
+function updateFinalCountdown(nowMs) {
+  if (newYearOverlayDismissed) return;
+  const remaining = localNewYear - nowMs;
+  if (remaining > 0 && remaining <= 30_000) {
+    if (!ui.newYearOverlay.open) ui.newYearOverlay.showModal();
+    if (newYearOverlayStage !== 'countdown') {
+      newYearOverlayStage = 'countdown';
+      ui.newYearOverlay.dataset.stage = 'countdown';
+      ui.newYearTitle.textContent = 'Le décompte géant de 2027';
+      ui.finalCountdownNumber.hidden = false;
+      ui.finalCountdownCaption.textContent = 'Minuit, heure locale de votre appareil.';
+    }
+    ui.finalCountdownNumber.textContent = String(Math.ceil(remaining / 1000));
+    return;
+  }
+  if (remaining <= 0 && (newYearOverlayStage === 'countdown' || nowMs - localNewYear <= 15_000)) {
+    showNewYearCelebration();
+  }
 }
 
 function updateMapPaths(nowMs) {
@@ -328,6 +477,7 @@ async function start() {
       updateClock(now);
       updateStats(now);
       updateCountdowns(now.getTime());
+      updateFinalCountdown(now.getTime());
     };
     update();
     setInterval(update, 1000);
@@ -340,6 +490,12 @@ async function start() {
 }
 
 ui.installButton.addEventListener('click', handleInstall);
+ui.dismissNewYear.addEventListener('click', () => ui.newYearOverlay.close());
+ui.newYearOverlay.addEventListener('close', () => {
+  newYearOverlayDismissed = true;
+  if (fireworksFrame) cancelAnimationFrame(fireworksFrame);
+  fireworksFrame = 0;
+});
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   installPrompt = event;
