@@ -1,14 +1,14 @@
 # 2027 en direct
 
-Une petite application web installable qui montre le passage de la planète en 2027 : carte mondiale, population estimée et nombre d’États déjà passés à la nouvelle année.
+Une application web installable qui montre le passage de chaque fuseau horaire en 2027 : carte mondiale, deux décomptes en direct et statistiques de population et d’États.
 
 ## Utilisation
 
-L’application est une PWA statique (Progressive Web App), installable depuis Chrome — elle ne nécessite pas d’extension `.crx`.
+L’application est une PWA statique, installable depuis Chrome — elle ne nécessite pas d’extension `.crx`.
 
 - Ouvre l’application depuis une adresse HTTPS.
 - Clique sur **Installer** dans l’en-tête, ou sur le menu Chrome `⋮` puis **Installer l’application**.
-- Après la première ouverture, la carte et les données sont mises en cache pour rester consultables hors connexion.
+- Après la première ouverture, la carte, la notice de confidentialité et les données sont mises en cache pour rester consultables hors connexion.
 
 Pour une vérification locale :
 
@@ -18,23 +18,38 @@ python3 -m http.server 4173
 
 Puis ouvre `http://localhost:4173` dans Chrome.
 
-## Ce que montre la carte
+## Ce que montre l’application
 
-- Les pays restent blancs jusqu’à ce qu’un de leurs fuseaux horaires ait atteint le 1er janvier 2027 ; ils passent alors en bleu.
-- La ligne en pointillés suit une longitude indicative du passage horaire. Elle ne représente pas les frontières légales exactes des fuseaux.
-- Le compteur de pays couvre 195 États : les 193 membres de l’ONU et les deux États observateurs.
-- Les statistiques de population incluent les territoires pour lesquels des données sont disponibles et utilisent la projection moyenne de l’ONU pour 2027. Pour un pays à plusieurs instants de passage, la population est répartie à parts égales entre ces instants ; c’est une estimation, pas un décompte local exact.
+- La carte découpe les pays en territoires selon les polygones de fuseaux horaires disponibles. Chaque zone passe au bleu à son minuit local.
+- Le trait de progression se déplace de façon continue et reste un repère visuel, pas une frontière juridique.
+- Le compte à rebours « chez vous » se base sur le fuseau horaire réglé dans le navigateur ; aucune géolocalisation GPS n’est demandée.
+- Un second compte à rebours annonce le prochain passage de fuseau.
+- Le compteur d’États couvre 195 entités : les 193 membres de l’ONU et les deux États observateurs.
+- Les statistiques utilisent la projection moyenne de l’ONU pour 2027. Pour les États à plusieurs horaires de passage, la population projetée est répartie également entre ces horaires faute de données par fuseau : il s’agit d’une estimation.
 
-Les sources et la méthode détaillée sont indiquées dans [SOURCES.md](SOURCES.md).
+La page [Confidentialité](confidentialite.html) décrit les traitements et l’hébergement. Les sources et la méthode sont détaillées dans [SOURCES.md](SOURCES.md).
 
-## Publication sur GitHub Pages
+## Recréer les données de fuseaux de la carte
 
-Le projet peut être publié comme site statique avec GitHub Pages en servant la racine du dépôt depuis la branche `main`. Aucun serveur applicatif ni clé API n’est nécessaire. La publication publique de ce projet reste à faire après validation de l’aperçu.
+Les polygones utilisés proviennent de Timezone Boundary Builder. Pour reconstruire le SVG et l’index de territoires :
 
-## Fichiers
+```bash
+python3 -m pip install -r requirements-build.txt
+python3 tools/build_timezone_map.py
+```
+
+Le script télécharge l’archive des polygones et la table des groupes de zones de la version officielle 2026f dans `data/` (fichiers ignorés par Git). Il limite chaque intersection aux zones IANA correspondant au code ISO du pays, à partir de `zone1970.tab` ; les morceaux sans couverture exacte restent blancs. Seules les ressources générées légères sont publiées.
+
+## Publication
+
+Le site est publié sur GitHub Pages depuis la racine de la branche `main` : <https://hugobigou68-boop.github.io/2027-en-direct/>.
+
+## Fichiers principaux
 
 - `index.html`, `styles.css`, `app.js` : interface et logique de l’application.
-- `assets/world.svg` : carte vectorielle simplifiée.
-- `data/countries-2027.json` : pays suivis, instants de passage et chiffres de population.
+- `assets/world.svg` : carte découpée par intersections de fuseaux horaires et de territoires.
+- `data/timezone-territories.json` : fuseaux, libellés et heures de passage par territoire.
+- `data/countries-2027.json` : États suivis, instants de passage et projections de population.
+- `confidentialite.html` : notice de confidentialité.
 - `manifest.webmanifest`, `sw.js`, `assets/icon-*` : installation et cache hors connexion.
-- `tools/build_data.py` : génération des ressources depuis les sources publiques.
+- `tools/build_timezone_map.py` : génération de la carte fuseau par fuseau.

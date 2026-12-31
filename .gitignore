@@ -1,7 +1,9 @@
-# Données source téléchargées par tools/build_data.py (les sorties légères restent suivies)
+# Données source téléchargées par les scripts (les sorties légères restent suivies)
 /data/countries.geojson
 /data/countries-reference.json
 /data/population-by-country.csv
+/data/timezones-1970.geojson.zip
+/data/timezone-names-1970.json
 
 # Environnement et artefacts locaux
 .venv/

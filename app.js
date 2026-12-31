@@ -1,6 +1,9 @@
 const DATA_URL = './data/countries-2027.json';
+const TERRITORIES_URL = './data/timezone-territories.json';
 const MAP_URL = './assets/world.svg';
 const YEAR_START_UTC = Date.UTC(2027, 0, 1, 0, 0, 0);
+const FRONTIER_START_UTC = YEAR_START_UTC - 14 * 3_600_000;
+const FRONTIER_END_UTC = YEAR_START_UTC + 12 * 3_600_000;
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -21,17 +24,28 @@ const ui = {
   countriesValue: $('#countriesValue'),
   countriesTotal: $('#countriesTotal'),
   countryProgress: $('#countryProgress'),
+  localCountdown: $('#localCountdown'),
+  localTimezoneLabel: $('#localTimezoneLabel'),
+  nextTerritoryLabel: $('#nextTerritoryLabel'),
+  nextTerritoryCountdown: $('#nextTerritoryCountdown'),
   installButton: $('#installButton'),
   toast: $('#toast'),
 };
 
 let data;
+let territoryData;
 let countryByIso = new Map();
+let countryCrossings = new Map();
+let mapPaths = [];
 let installPrompt = null;
 let selectedIso = null;
+let selectedPath = null;
 let toastTimeout;
 const formatInteger = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const formatDecimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'fuseau local';
+const localNewYear = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+
 const compactFormat = (number) => {
   if (number >= 1_000_000_000) return `${formatDecimal.format(number / 1_000_000_000)} Md`;
   if (number >= 1_000_000) return `${formatDecimal.format(number / 1_000_000)} M`;
@@ -46,8 +60,14 @@ function toast(message) {
   toastTimeout = setTimeout(() => ui.toast.classList.remove('show'), 3600);
 }
 
-function timeUntilNewYearOffsetZero(now) {
-  return (YEAR_START_UTC - now.getTime()) / 3_600_000;
+function formatCountdown(milliseconds) {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
+  const dayPart = days ? `${days} j ` : '';
+  return `${dayPart}${String(hours).padStart(2, '0')} h ${String(minutes).padStart(2, '0')} min ${String(seconds).padStart(2, '0')} s`;
 }
 
 function updateClock(now) {
@@ -60,25 +80,89 @@ function updateClock(now) {
   }).format(now).replace('.', '').toUpperCase()} · UTC`;
 }
 
-function statusAt(country, nowMs) {
-  const crossed = country.crossingsUtc.filter((epoch) => epoch * 1000 <= nowMs).length;
-  return { crossed, total: country.crossingsUtc.length, fraction: crossed / country.crossingsUtc.length };
+function crossingsFor(country) {
+  return countryCrossings.get(country.iso2) || country.crossingsUtc;
 }
 
-function positionFrontier(now) {
+function statusAt(country, nowMs) {
+  const crossingsUtc = crossingsFor(country);
+  const crossed = crossingsUtc.filter((epoch) => epoch * 1000 <= nowMs).length;
+  return { crossed, total: crossingsUtc.length, fraction: crossingsUtc.length ? crossed / crossingsUtc.length : 0 };
+}
+
+function positionFrontier(nowMs) {
   const frontier = $('#frontier');
   const line = $('#frontier-line');
   const dot = $('#frontier-dot');
   if (!frontier || !line || !dot) return;
-  const offsetHours = timeUntilNewYearOffsetZero(now);
-  const inWindow = offsetHours <= 14 && offsetHours >= -12;
-  frontier.classList.toggle('visible', inWindow);
-  if (!inWindow) return;
-  const longitude = ((((offsetHours * 15 + 180) % 360) + 360) % 360) - 180;
+  const hoursUntilUtcNewYear = (YEAR_START_UTC - nowMs) / 3_600_000;
+  const longitude = ((((hoursUntilUtcNewYear * 15 + 180) % 360) + 360) % 360) - 180;
   const x = ((longitude + 180) / 360) * 1440;
-  line.setAttribute('x1', x.toFixed(2));
-  line.setAttribute('x2', x.toFixed(2));
-  dot.setAttribute('cx', x.toFixed(2));
+  line.setAttribute('x1', x.toFixed(4));
+  line.setAttribute('x2', x.toFixed(4));
+  dot.setAttribute('cx', x.toFixed(4));
+}
+
+function animateFrontier() {
+  const nowMs = Date.now();
+  const frontier = $('#frontier');
+  if (!frontier) return;
+  if (nowMs < FRONTIER_START_UTC) {
+    frontier.classList.remove('visible');
+    setTimeout(animateFrontier, Math.max(1000, FRONTIER_START_UTC - nowMs));
+    return;
+  }
+  if (nowMs > FRONTIER_END_UTC) {
+    frontier.classList.remove('visible');
+    return;
+  }
+  frontier.classList.add('visible');
+  positionFrontier(nowMs);
+  requestAnimationFrame(animateFrontier);
+}
+
+function localTimezoneLabel() {
+  return `Fuseau de l’appareil : ${localZone}. Aucune position GPS n’est demandée.`;
+}
+
+function updateCountdowns(nowMs) {
+  if (nowMs >= localNewYear) {
+    ui.localCountdown.textContent = '2027 est déjà arrivée chez vous';
+  } else {
+    ui.localCountdown.textContent = formatCountdown(localNewYear - nowMs);
+  }
+  ui.localTimezoneLabel.textContent = localTimezoneLabel();
+
+  const next = territoryData.territories.find((territory) => territory.crossingUtc * 1000 > nowMs);
+  if (!next) {
+    ui.nextTerritoryLabel.textContent = 'Tous les fuseaux ont basculé';
+    ui.nextTerritoryCountdown.textContent = '2027 partout';
+    return;
+  }
+  const sameInstant = territoryData.territories
+    .filter((territory) => territory.crossingUtc === next.crossingUtc)
+    .map((territory) => territory.label);
+  const labels = [...new Set(sameInstant)];
+  ui.nextTerritoryLabel.textContent = labels.length === 1
+    ? `Prochain territoire : ${labels[0]}`
+    : `Prochain passage : ${labels[0]} + ${labels.length - 1} autre${labels.length > 2 ? 's' : ''}`;
+  ui.nextTerritoryCountdown.textContent = formatCountdown(next.crossingUtc * 1000 - nowMs);
+}
+
+function updateMapPaths(nowMs) {
+  for (const path of mapPaths) {
+    const rawCrossing = path.dataset.crossingUtc;
+    const crossing = rawCrossing ? Number(rawCrossing) * 1000 : NaN;
+    const passed = Number.isFinite(crossing) && crossing <= nowMs;
+    if (path._passed2027 === passed) continue;
+    path._passed2027 = passed;
+    path.classList.toggle('is-2027', passed);
+    const territory = path.dataset.territory || getCountryName(path);
+    const state = Number.isFinite(crossing)
+      ? (passed ? 'déjà en 2027' : 'pas encore en 2027')
+      : 'fuseau horaire non renseigné';
+    path.setAttribute('aria-label', `${territory} : ${state}`);
+  }
 }
 
 function updateStats(now) {
@@ -89,12 +173,8 @@ function updateStats(now) {
     const progress = statusAt(country, nowMs);
     estimatedPopulation += country.population2027 * progress.fraction;
     if (progress.crossed > 0 && country.countAsState) countriesEntered += 1;
-    const countryPaths = document.querySelectorAll(`.country[data-iso="${country.iso2}"]`);
-    countryPaths.forEach((path) => {
-      path.classList.toggle('is-2027', progress.crossed > 0);
-      path.setAttribute('aria-label', `${country.nameFr} : ${progress.crossed > 0 ? 'déjà passé en 2027' : 'pas encore en 2027'}`);
-    });
   }
+  updateMapPaths(nowMs);
   const percentage = data.worldPopulation2027 ? (estimatedPopulation / data.worldPopulation2027) * 100 : 0;
   ui.populationValue.textContent = compactFormat(estimatedPopulation);
   ui.populationExact.textContent = `≈ ${formatInteger.format(Math.round(estimatedPopulation))} personnes estimées`;
@@ -109,30 +189,29 @@ function updateStats(now) {
   if (countriesEntered === data.statesTracked) {
     ui.statusMessage.textContent = 'Les 195 États suivis sont passés en 2027.';
   } else if (countriesEntered === 0) {
-    ui.statusMessage.textContent = 'Le premier passage approche.';
+    ui.statusMessage.textContent = 'Le premier territoire approche.';
   } else {
-    ui.statusMessage.textContent = `${countriesEntered} pays sur ${data.statesTracked} sont déjà en 2027.`;
+    ui.statusMessage.textContent = `${countriesEntered} États sur ${data.statesTracked} ont déjà commencé 2027.`;
   }
-  positionFrontier(now);
-  if (selectedIso) showCountryDetail(selectedIso, nowMs);
+  if (selectedIso) showCountryDetail(selectedIso, selectedPath, nowMs);
 }
 
 function getCountryName(path) {
   return path.dataset.name || 'Zone sans nom';
 }
 
-function countryTooltipText(country, nowMs) {
-  if (!country) return 'Zone non incluse dans le compteur des 195 États.';
-  const progress = statusAt(country, nowMs);
-  if (progress.crossed === progress.total) return 'Déjà en 2027';
-  if (progress.crossed > 0) return `${progress.crossed} / ${progress.total} horaires de passage déjà franchis`;
-  return 'Pas encore en 2027';
+function countryTooltipText(path, nowMs) {
+  const rawCrossing = path.dataset.crossingUtc;
+  if (!rawCrossing) return 'Fuseau horaire non renseigné dans la carte.';
+  const crossing = Number(rawCrossing) * 1000;
+  if (!Number.isFinite(crossing)) return 'Fuseau horaire non renseigné dans la carte.';
+  if (crossing <= nowMs) return 'Déjà en 2027 dans ce fuseau';
+  return `Passage dans ${formatCountdown(crossing - nowMs)}`;
 }
 
 function showTooltip(path, event) {
-  const country = countryByIso.get(path.dataset.iso);
-  const name = getCountryName(path);
-  const detail = countryTooltipText(country, Date.now());
+  const name = path.dataset.territory || getCountryName(path);
+  const detail = countryTooltipText(path, Date.now());
   ui.mapTooltip.innerHTML = `<span class="tooltip-name">${escapeHtml(name)}</span><span class="tooltip-detail">${escapeHtml(detail)}</span>`;
   ui.mapTooltip.classList.add('show');
   if (event && Number.isFinite(event.clientX)) {
@@ -148,27 +227,32 @@ function hideTooltip() {
   ui.mapTooltip.classList.remove('show');
 }
 
-function showCountryDetail(iso, nowMs = Date.now()) {
+function showCountryDetail(iso, path = null, nowMs = Date.now()) {
   const country = countryByIso.get(iso);
-  const path = document.querySelector(`.country[data-iso="${iso}"]`);
-  if (!country || !path) {
-    const name = path ? getCountryName(path) : 'Zone sélectionnée';
-    ui.countryDetail.innerHTML = `<strong>${escapeHtml(name)}</strong> — zone non incluse dans le compteur des 195 États.`;
+  const territory = path?.dataset.territory;
+  const rawCrossing = path?.dataset.crossingUtc;
+  const pathPassed = rawCrossing ? Number(rawCrossing) * 1000 <= nowMs : false;
+  if (!country) {
+    const name = path ? (territory || getCountryName(path)) : 'Zone sélectionnée';
+    const zoneText = path && !rawCrossing ? 'Fuseau horaire non représenté.' : 'Zone hors du compteur des 195 États.';
+    ui.countryDetail.innerHTML = `<strong>${escapeHtml(name)}</strong> — ${escapeHtml(zoneText)}`;
   } else {
     const progress = statusAt(country, nowMs);
     const estimated = Math.round(country.population2027 * progress.fraction);
     const stateText = progress.crossed === progress.total
-      ? 'déjà passée en 2027'
+      ? 'tous ses fuseaux suivis sont déjà en 2027'
       : progress.crossed > 0
-        ? 'partiellement passée en 2027'
-        : 'pas encore passée en 2027';
-    const passage = progress.total > 1
-      ? ` ${progress.crossed} sur ${progress.total} horaires de passage sont franchis.`
+        ? 'certains de ses fuseaux sont déjà en 2027'
+        : 'aucun de ses fuseaux suivis n’est encore en 2027';
+    const zoneText = territory
+      ? `${escapeHtml(territory)} : ${pathPassed ? 'déjà en 2027' : rawCrossing ? 'pas encore en 2027' : 'fuseau non renseigné'}. `
       : '';
-    ui.countryDetail.innerHTML = `<strong>${escapeHtml(country.nameFr)}</strong> — ${stateText}.${passage} Population 2027 projetée : ${formatInteger.format(country.population2027)} ; part estimée déjà passée : ${formatInteger.format(estimated)}.`;
+    const passage = progress.total > 1 ? ` ${progress.crossed} sur ${progress.total} horaires de passage distincts sont franchis.` : '';
+    ui.countryDetail.innerHTML = `<strong>${escapeHtml(country.nameFr)}</strong> — ${stateText}.${passage} ${zoneText}Population 2027 projetée : ${formatInteger.format(country.population2027)} ; part estimée déjà passée : ${formatInteger.format(estimated)}.`;
   }
   ui.countryDetail.hidden = false;
   selectedIso = iso;
+  selectedPath = path;
 }
 
 function escapeHtml(value) {
@@ -178,22 +262,24 @@ function escapeHtml(value) {
 }
 
 function wireMap() {
-  document.querySelectorAll('.country').forEach((path) => {
+  mapPaths = [...document.querySelectorAll('.country')];
+  mapPaths.forEach((path) => {
     path.setAttribute('tabindex', '0');
     path.setAttribute('role', 'button');
+    path._passed2027 = null;
     path.addEventListener('pointerenter', (event) => showTooltip(path, event));
     path.addEventListener('pointermove', (event) => showTooltip(path, event));
     path.addEventListener('pointerleave', hideTooltip);
     path.addEventListener('focus', () => showTooltip(path));
     path.addEventListener('blur', hideTooltip);
     path.addEventListener('click', (event) => {
-      showCountryDetail(path.dataset.iso);
+      showCountryDetail(path.dataset.iso, path);
       showTooltip(path, event);
     });
     path.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        showCountryDetail(path.dataset.iso);
+        showCountryDetail(path.dataset.iso, path);
       }
     });
   });
@@ -213,10 +299,26 @@ function handleInstall() {
 
 async function start() {
   try {
-    const [dataResponse, mapResponse] = await Promise.all([fetch(DATA_URL), fetch(MAP_URL)]);
-    if (!dataResponse.ok || !mapResponse.ok) throw new Error('Les données de la carte ne sont pas accessibles.');
+    const [dataResponse, territoryResponse, mapResponse] = await Promise.all([
+      fetch(DATA_URL), fetch(TERRITORIES_URL), fetch(MAP_URL),
+    ]);
+    if (!dataResponse.ok || !territoryResponse.ok || !mapResponse.ok) {
+      throw new Error('Les données de la carte ne sont pas accessibles.');
+    }
     data = await dataResponse.json();
+    territoryData = await territoryResponse.json();
     countryByIso = new Map(data.countries.map((country) => [country.iso2, country]));
+    // Keep documented national transitions even when a tiny area has no
+    // corresponding polygon in the geographic source.
+    const crossingsByCountry = new Map(data.countries.map((country) => [
+      country.iso2, new Set(country.crossingsUtc),
+    ]));
+    for (const territory of territoryData.territories) {
+      if (!countryByIso.has(territory.iso2)) continue;
+      crossingsByCountry.get(territory.iso2).add(territory.crossingUtc);
+    }
+    countryCrossings = new Map([...crossingsByCountry.entries()]
+      .map(([iso, crossings]) => [iso, [...crossings].sort((a, b) => a - b)]));
     ui.mapArt.innerHTML = await mapResponse.text();
     ui.mapLoading.hidden = true;
     ui.mapWrap.setAttribute('aria-busy', 'false');
@@ -225,9 +327,11 @@ async function start() {
       const now = new Date();
       updateClock(now);
       updateStats(now);
+      updateCountdowns(now.getTime());
     };
     update();
     setInterval(update, 1000);
+    animateFrontier();
   } catch (error) {
     ui.mapLoading.innerHTML = '<span class="map-error">La carte n’a pas pu se charger. Actualise la page pour réessayer.</span>';
     ui.statusMessage.textContent = 'Les données de la carte sont indisponibles.';

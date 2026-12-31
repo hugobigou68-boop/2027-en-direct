@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f7fc">
-  <meta name="description" content="Suivez en direct l’arrivée de 2027 autour du monde : carte, population et pays déjà passés à la nouvelle année.">
+  <meta name="description" content="Suivez en direct le passage de chaque fuseau horaire en 2027 : carte découpée par territoires, décomptes et statistiques.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -31,7 +31,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="eyebrow-line"></span> LE PASSAGE À LA NOUVELLE ANNÉE</p>
           <h1 id="pageTitle">2027, <span>tout autour</span><br class="desktop-break"> du monde.</h1>
-          <p class="hero-description">Un fuseau horaire après l’autre, la planète bascule en 2027. Suis la progression en direct.</p>
+          <p class="hero-description">Fuseau après fuseau, chaque territoire passe au bleu à son minuit local. Suis la progression en direct.</p>
         </div>
         <div class="hero-note" aria-live="polite">
           <span class="note-icon" aria-hidden="true">✦</span>
@@ -40,10 +40,25 @@
         </div>
       </section>
 
+      <section class="countdown-section" aria-label="Décomptes avant le Nouvel An">
+        <article class="countdown-card countdown-local">
+          <p class="section-kicker">VOTRE FUSEAU HORAIRE</p>
+          <h2>Avant 2027 chez vous</h2>
+          <p class="countdown-value" id="localCountdown">Calcul en cours…</p>
+          <p class="countdown-caption" id="localTimezoneLabel">Selon le fuseau horaire réglé sur votre appareil.</p>
+        </article>
+        <article class="countdown-card countdown-next">
+          <p class="section-kicker">PROCHAIN PASSAGE</p>
+          <h2 id="nextTerritoryLabel">Prochain territoire</h2>
+          <p class="countdown-value" id="nextTerritoryCountdown">Calcul en cours…</p>
+          <p class="countdown-caption">Temps restant avant son minuit local.</p>
+        </article>
+      </section>
+
       <section class="map-card" aria-labelledby="mapHeading">
         <div class="map-card-header">
           <div>
-            <p class="section-kicker">LE MONDE, À L’HEURE PRÈS</p>
+            <p class="section-kicker">LE MONDE, FUSEAU PAR FUSEAU</p>
             <h2 id="mapHeading">La carte du passage</h2>
           </div>
           <div class="map-live"><span class="live-dot" aria-hidden="true"></span> Mise à jour en direct</div>
@@ -57,9 +72,9 @@
           <div class="legend" aria-label="Légende de la carte">
             <span><i class="legend-swatch not-yet" aria-hidden="true"></i> Pas encore en 2027</span>
             <span><i class="legend-swatch already" aria-hidden="true"></i> Déjà en 2027</span>
-            <span><i class="legend-line" aria-hidden="true"></i> Frontière indicative</span>
+            <span><i class="legend-line" aria-hidden="true"></i> Progression indicative</span>
           </div>
-          <p class="map-hint">Survole ou sélectionne un pays pour le détail.</p>
+          <p class="map-hint">Survole ou sélectionne un territoire pour le détail.</p>
         </div>
         <div class="country-detail" id="countryDetail" hidden aria-live="polite"></div>
       </section>
@@ -86,20 +101,23 @@
             <div class="stat-mini-line"><span id="worldPopulationCaption">Population mondiale estimée</span><span id="worldPopulationValue">—</span></div>
           </article>
           <article class="stat-card">
-            <div class="stat-top"><span class="stat-icon countries-icon" aria-hidden="true">◒</span><span class="stat-label">Pays déjà passés</span></div>
+            <div class="stat-top"><span class="stat-icon countries-icon" aria-hidden="true">◒</span><span class="stat-label">États déjà passés</span></div>
             <p class="stat-value"><span id="countriesValue">—</span><span class="stat-total" id="countriesTotal"> / 195</span></p>
             <p class="stat-caption">États suivis dans le compteur</p>
             <div class="country-progress"><span id="countryProgress"></span></div>
           </article>
         </div>
-        <p class="method-note"><span class="method-mark" aria-hidden="true">i</span> Les pays à plusieurs fuseaux passent au bleu dès leur premier fuseau en 2027. La population, territoires compris, est estimée en la répartissant entre les horaires de passage distincts ; la ligne dessinée est indicative.</p>
+        <p class="method-note"><span class="method-mark" aria-hidden="true">i</span> Les territoires sont découpés selon les frontières de fuseaux horaires disponibles. Un État est compté dès son premier passage ; pour la population, sa projection 2027 est répartie à parts égales entre ses horaires de passage distincts, faute de données de population par fuseau. La ligne est un repère visuel, pas une frontière juridique.</p>
       </section>
     </main>
 
     <footer class="site-footer">
       <a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span>27</span></span><span class="brand-name">2027 <span>en direct</span></span></a>
       <p>Un petit tour du monde en temps réel.</p>
-      <a class="source-link" href="SOURCES.md">Sources des données <span aria-hidden="true">↗</span></a>
+      <nav class="footer-links" aria-label="Informations">
+        <a class="source-link" href="SOURCES.md">Sources des données <span aria-hidden="true">↗</span></a>
+        <a class="source-link" href="confidentialite.html">Confidentialité <span aria-hidden="true">↗</span></a>
+      </nav>
     </footer>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

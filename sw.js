@@ -1,7 +1,8 @@
-const CACHE_NAME = '2027-en-direct-v2';
+const CACHE_NAME = '2027-en-direct-v3';
 const APP_FILES = [
   './',
   './index.html',
+  './confidentialite.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
@@ -10,6 +11,7 @@ const APP_FILES = [
   './assets/icon-512.png',
   './assets/world.svg',
   './data/countries-2027.json',
+  './data/timezone-territories.json',
   './SOURCES.md',
 ];
 
